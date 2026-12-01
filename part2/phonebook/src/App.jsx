@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import axios from 'axios'
+import PersonService from './services/persons'
 
 const Filter = ({ filter, handleNameFilterChange }) => {
   return (
@@ -25,10 +25,10 @@ const PersonForm = ({ addPerson, newName, handleNameChange, newNumber, handleNum
   )
 }
 
-const Person = ({ person }) => {
+const Person = ({ person, handleDeletePerson }) => {
   return (
     <div>
-      {person.name} {person.number}
+      {person.name} {person.number} <button onClick={() => handleDeletePerson(person.id)}>delete</button>
     </div>
   )
 }
@@ -40,12 +40,12 @@ const App = () => {
   const [filter, setFilter] = useState('')
 
   useEffect(() => {
-    axios
-      .get('http://localhost:3001/persons')
-      .then(res => {
-        setPersons(res.data)
-      })
-    }, [])
+    PersonService
+      .getAll()
+      .then(initialPersons => {
+        setPersons(initialPersons)
+    })
+  }, [])
 
   const filteredPersons = persons.filter(person => person.name.toLowerCase().includes(filter.toLowerCase()))
 
@@ -63,25 +63,66 @@ const App = () => {
 
   const addPerson = (event) => {
     event.preventDefault()
-    const newPerson = { name: newName, number: newNumber, id: persons.length + 1 }
+    const newPerson = { name: newName, number: newNumber}
+    
     if (persons.some(person => person.name === newName)) {
-      alert(`${newName} is already added to phonebook`)
+
+      if (window.confirm(`${newName} is already added to phonebook, replace the old number with a new one?`)) {
+        const personToUpdate = persons.find(person => person.name === newName)
+        const updatedPerson = { ...personToUpdate, number: newNumber }
+        PersonService
+          .update(personToUpdate.id, updatedPerson)
+          .then(returnedPerson => {
+            setPersons(persons.map(person => person.id !== personToUpdate.id ? person : returnedPerson))
+            setNewName('')
+            setNewNumber('')
+          })
+          .catch(error => {
+            alert(`The person '${personToUpdate.name}' was already deleted from the server`)
+            setPersons(persons.filter(person => person.id !== personToUpdate.id))
+          })
+      }
       return
     }
+
     if (persons.some(person => person.number === newNumber)) {
       alert(`${newNumber} is already added to phonebook`)
       return
     }
-    setPersons(persons.concat(newPerson))
-    setNewName('')
-    setNewNumber('')
+
+    PersonService
+      .create(newPerson)
+      .then(returnedPerson => {
+        setPersons(persons.concat(returnedPerson))
+        setNewName('')
+        setNewNumber('')
+      })
+      .catch(error => {
+        console.error('Error creating person:', error)
+      })
+
+  }
+
+  const handleDeletePerson = (id) => {
+    const personToDelete = persons.find(person => person.id === id)
+    if (window.confirm(`Delete ${personToDelete.name}?`)) {
+      PersonService
+        .deletePerson(id)
+        .then(() => {
+          setPersons(persons.filter(person => person.id !== id))
+        })
+        .catch(error => {
+          alert(`The person '${personToDelete.name}' was already deleted from the server`)
+          setPersons(persons.filter(person => person.id !== id))
+        })
+    }
   }
 
   return (
     <div>
       <h2>Phonebook</h2>
       <Filter filter={filter} handleNameFilterChange={handleNameFilterChange} />
-      
+      <br />
       <h2>Add a new</h2>
       <PersonForm
         addPerson={addPerson}
@@ -90,9 +131,9 @@ const App = () => {
         newNumber={newNumber}
         handleNumberChange={handleNumberChange}
       />
-      
+      <br />
       <h2>Numbers</h2>
-      {filteredPersons.map(person => <Person key={person.id} person={person} />)}
+      {filteredPersons.map(person => <Person key={person.id} person={person} handleDeletePerson={handleDeletePerson} />)}
     </div>
   )
 }
