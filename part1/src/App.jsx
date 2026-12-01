@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+//part 1.14 anecdotes
 const App = () => {
   const anecdotes = [
     'If it hurts, do it more often.',
@@ -28,16 +29,21 @@ const App = () => {
 
   return (
     <div>
+      <h1>Anecdote of the day</h1>
       {anecdotes[selected]}
       <p>has {votes[selected]} votes</p>
       <button onClick={handleVote}>vote</button>
       <button onClick={handleNextAnecdote}>next anecdote</button>
+
+      <h1>Anecdote with most votes</h1>
+      {anecdotes[votes.indexOf(Math.max(...votes))]}
+      <p>has {Math.max(...votes)} votes</p>
     </div>
   )
 }
 
 
-/* // Part 1.1
+/* // Part 1.11 unicafe
 const Button = ({ handleClick, text }) => (
   <button onClick={handleClick}>
     {text}
