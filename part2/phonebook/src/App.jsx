@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import PersonService from './services/persons'
+import Notification from './components/Notification'
 
 const Filter = ({ filter, handleNameFilterChange }) => {
   return (
@@ -38,12 +39,15 @@ const App = () => {
   const [newName, setNewName] = useState('')
   const [newNumber, setNewNumber] = useState('')
   const [filter, setFilter] = useState('')
+  const [notification, setNotification] = useState(null)
+  const [typeNotification, setTypeNotification] = useState(null)
 
   useEffect(() => {
     PersonService
       .getAll()
       .then(initialPersons => {
         setPersons(initialPersons)
+
     })
   }, [])
 
@@ -61,12 +65,14 @@ const App = () => {
     setNewNumber(event.target.value)
   }
 
+//Añadir persona
   const addPerson = (event) => {
     event.preventDefault()
     const newPerson = { name: newName, number: newNumber}
     
+    // Verificar si el nombre ya existe en la lista de personas
     if (persons.some(person => person.name === newName)) {
-
+      // Si el nombre ya existe, preguntar al usuario si desea actualizar el número
       if (window.confirm(`${newName} is already added to phonebook, replace the old number with a new one?`)) {
         const personToUpdate = persons.find(person => person.name === newName)
         const updatedPerson = { ...personToUpdate, number: newNumber }
@@ -76,9 +82,21 @@ const App = () => {
             setPersons(persons.map(person => person.id !== personToUpdate.id ? person : returnedPerson))
             setNewName('')
             setNewNumber('')
+
+            setNotification(`Updated ${returnedPerson.name}'s number`)
+            setTypeNotification('success')
+            setTimeout(() => {
+              setNotification(null)
+              setTypeNotification(null)
+            }, 3000)
           })
           .catch(error => {
-            alert(`The person '${personToUpdate.name}' was already deleted from the server`)
+            setNotification(`Error updating person: ${error.message}`)
+            setTypeNotification('error')
+            setTimeout(() => {
+              setNotification(null)
+              setTypeNotification(null)
+            }, 3000)
             setPersons(persons.filter(person => person.id !== personToUpdate.id))
           })
       }
@@ -86,7 +104,12 @@ const App = () => {
     }
 
     if (persons.some(person => person.number === newNumber)) {
-      alert(`${newNumber} is already added to phonebook`)
+      setNotification(`${newNumber} is already added to phonebook`)
+      setTypeNotification('error')
+      setTimeout(() => {
+        setNotification(null)
+        setTypeNotification(null)
+      }, 3000)
       return
     }
 
@@ -96,23 +119,48 @@ const App = () => {
         setPersons(persons.concat(returnedPerson))
         setNewName('')
         setNewNumber('')
+
+        setNotification(`Added ${returnedPerson.name}`)
+        setTypeNotification('success')
+        setTimeout(() => {
+          setNotification(null)
+          setTypeNotification(null)
+        }, 3000)
       })
       .catch(error => {
-        console.error('Error creating person:', error)
+        setNotification(`Error creating person: ${error.message}`)
+        setTypeNotification('error')
+        setTimeout(() => {
+          setNotification(null)
+          setTypeNotification(null)
+        }, 3000)
       })
 
   }
 
+//Eliminar persona
   const handleDeletePerson = (id) => {
     const personToDelete = persons.find(person => person.id === id)
     if (window.confirm(`Delete ${personToDelete.name}?`)) {
+
       PersonService
         .deletePerson(id)
         .then(() => {
           setPersons(persons.filter(person => person.id !== id))
+          setNotification(`Deleted ${personToDelete.name}`)
+          setTypeNotification('success')
+          setTimeout(() => {
+            setNotification(null)
+            setTypeNotification(null)
+          }, 3000)
         })
         .catch(error => {
-          alert(`The person '${personToDelete.name}' was already deleted from the server`)
+          setNotification(`Error deleting person: ${error.message}`)
+          setTypeNotification('error')
+          setTimeout(() => {
+            setNotification(null)
+            setTypeNotification(null)
+          }, 3000)
           setPersons(persons.filter(person => person.id !== id))
         })
     }
@@ -121,6 +169,7 @@ const App = () => {
   return (
     <div>
       <h2>Phonebook</h2>
+      <Notification message={notification} type={typeNotification} />
       <Filter filter={filter} handleNameFilterChange={handleNameFilterChange} />
       <br />
       <h2>Add a new</h2>

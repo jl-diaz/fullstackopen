@@ -11,14 +11,14 @@
       "id": "2"
     },
     {
-      "name": "Dan Abramov",
-      "number": "12-43-234345",
-      "id": "3"
+      "name": "Ari",
+      "number": "1234",
+      "id": "fLfhZYODc3Q"
     },
     {
-      "name": "Mary Poppendieck",
-      "number": "39-23-6423122",
-      "id": "4"
+      "name": "Jona",
+      "number": "4321",
+      "id": "FLBYYpGY7_E"
     }
   ],
   "$schema": "./node_modules/json-server/schema.json"
