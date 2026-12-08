@@ -1,0 +1,17 @@
+.notification {
+    background: lightgrey;
+    font-size: 20px;
+    border-style: solid;
+    border-radius: 5px;
+    padding: 10px;
+    margin-bottom: 10px;
+    width: 50%;
+}
+
+.success {
+    color: rgb(0, 255, 0);
+}
+
+.error {
+    color: rgb(255, 0, 0);
+}

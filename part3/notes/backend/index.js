@@ -1,6 +1,10 @@
 import express from 'express'
+import cors from 'cors'
 const app = express()
+
 app.use(express.json())
+app.use(express.static('dist'))
+app.use(cors())
 
 let notes = [
     {
@@ -95,7 +99,7 @@ const unknownEndpoint = (request, response) => {
 app.use(unknownEndpoint)
 
 //Definicion del puerto y arranque del servidor
-const PORT = 3001
+const PORT = process.env.PORT || 3001
 app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`)
 })
