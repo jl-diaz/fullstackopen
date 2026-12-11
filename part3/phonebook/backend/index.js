@@ -1,6 +1,8 @@
-import express from 'express'
+import 'dotenv/config'
+import express, { response } from 'express'
 import morgan from 'morgan'
 import cors from 'cors'
+import Person from './models/person.js'
 
 const app = express()
 app.use(express.json())
@@ -12,66 +14,48 @@ morgan.token('body', (req) => {
 })
 app.use(morgan(':method :url :status :res[content-length] - :response-time ms :body'))
 
-//Datos de ejemplo para la agenda
-let persons = [
-    { 
-        "id": 1,
-        "name": "Arto Hellas", 
-        "number": "040-123456"
-    },
-    { 
-        "id": 2,
-        "name": "Ada Lovelace", 
-        "number": "39-44-5323523"
-    },
-    { 
-        "id": 3,
-        "name": "Dan Abramov", 
-        "number": "12-43-234345"
-    },
-    { 
-        "id": 4,
-        "name": "Mary Poppendieck", 
-        "number": "39-23-6423122"
-    }
-]
-
 //Obtener la informacion de la agenda
-app.get('/info', (req, res) => {
-    const info = `
-        <p>Phonebook has info for ${persons.length} people</p>
-        <br />
-        <p>${new Date()}</p> `
-    res.send(info)
+app.get('/info', (req, res, next) => {
+    Person.countDocuments({})
+        .then(count => {
+            res.send(`
+                <p>Phonebook has info for ${count} people</p>
+                <p>${new Date()}</p>
+            `)
+        })
+        .catch(error => next(error))
 })
 
 //Obtener todas las personas
-app.get('/api/persons', (req, res) => {
-    console.log('Persons: ', persons)
-    res.json(persons)
+app.get('/api/persons', (req, res, next) => {
+    Person
+        .find({})
+        .then(persons => {
+            res.json(persons)
+        })
 })
 
 //Obtener una persona específica
-app.get('/api/persons/:id', (req, res) => {
-    const id = Number(req.params.id)
-    const person = persons.find(person => person.id === id)
-
-    if (person) {
-        res.json(person)
-    } else {
-        res.status(404).end()
-    }
-
-    console.log(`Person with id ${id} has been requested`)
-    console.log('Person: ', person)
+app.get('/api/persons/:id', (req, res, next) => {
+    Person
+        .findById(req.params.id)
+        .then(person => {
+            if (person) {
+                res.json(person)
+            } else {
+                res.status(404).end()
+            }
+        })
+        .catch(error => next(error))
 })
 
 //Eliminar una persona por id
-app.delete('/api/persons/:id', (req, res) => {
-    const id = Number(req.params.id)
-    persons = persons.filter(person => person.id !== id)
-    res.status(204).end()
-    console.log(`Person with id ${id} has been deleted`)
+app.delete('/api/persons/:id', (req, res, next) => {
+    Person.findByIdAndDelete(req.params.id)
+        .then(() => {
+            res.status(204).end()
+        })
+        .catch(error => next(error))
 })
 
 //Generar un id unico para cada persona
@@ -81,30 +65,42 @@ const generateId = () => {
 }
 
 //Crear una nueva persona
-app.post('/api/persons', (req, res) => {
+app.post('/api/persons', (req, res, next) => {
     const body = req.body
 
     if (!body.name || !body.number) {
         return res.status(400).json({ error: 'Name or number is missing' })
     }
 
-    if (persons.find(person => person.name === body.name)) {
-        return res.status(400).json({ error: 'Name must be unique' })
-    }
-
-    if (persons.find(person => person.number === body.number)) {
-        return res.status(400).json({ error: 'Number must be unique' })
-    }
-
-    const newPerson = {
+    const person = new Person({
         id: generateId(),
         name: body.name,
         number: body.number
+    })
+
+    person
+        .save()
+        .then(savedPerson => {
+            res.status(201).json(savedPerson)
+        })
+
+    console.log('New person added: ', person)
+})
+
+//Actualizar una persona
+app.put('/api/persons/:id', (req, res, next) => {
+    const { name, number } = req.body
+
+    const person = {
+        name: name,
+        number: number,
     }
 
-    persons = persons.concat(newPerson)
-    res.status(201).json(newPerson)
-    console.log('New person added: ', newPerson)
+    Person.findByIdAndUpdate(req.params.id, person, { new: true })
+        .then(updatedPerson => {
+            res.json(updatedPerson)
+        })
+        .catch(error => next(error))
 })
 
 //Middleware para manejar endpoints desconocidos
@@ -113,8 +109,19 @@ const unknownEndpoint = (request, response) => {
 }
 app.use(unknownEndpoint)
 
+const errorHandler = (error, request, response, next) => {
+    console.error(error.message)
+
+    if (error.name === 'CastError') {
+        return response.status(400).send({ error: 'malformatted id' })
+    } 
+
+    next(error)
+}
+app.use(errorHandler)
+
 //Definicion del puerto y arranque del servidor
-const PORT = process.env.PORT || 3001
+const PORT = process.env.PORT
 app.listen(PORT, ()=>{
     console.log(`Server corriendo en el puerto: ${PORT}`)
 })
