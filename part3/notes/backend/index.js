@@ -1,28 +1,31 @@
 import express from 'express'
 import cors from 'cors'
-const app = express()
+const Note = require('./models/note')
 
+const app = express()
 app.use(express.json())
 app.use(express.static('dist'))
 app.use(cors())
 
-let notes = [
-    {
-        id: 1,
-        content: "HTML is easy",
-        important: true
-    },
-    {
-        id: 2,
-        content: "Browser can execute only JavaScript",
-        important: false
-    },
-    {
-        id: 3,
-        content: "GET and POST are the most important methods of HTTP protocol",
-        important: true
+const mongoose = require('mongoose')
+const password = process.argv[2]
+const url =`mongodb+srv://diaz_jl:${password}@fullstackopen.rwui4fv.mongodb.net/noteApp?retryWrites=true&w=majority`
+mongoose.set('strictQuery',false)
+mongoose.connect(url)
+
+const noteSchema = new mongoose.Schema({
+    content: String,
+    important: Boolean,
+})
+
+noteSchema.set('toJSON', {
+    transform: (document, returnedObject) => {
+        returnedObject.id = returnedObject._id.toString()
+        delete returnedObject._id
+        delete returnedObject.__v
     }
-]
+})
+const Note = mongoose.model('Note', noteSchema)
 
 const requestLogger = (request, response, next) => {
     console.log('Method:', request.method)
@@ -40,7 +43,9 @@ app.get('/', (request, response) => {
 
 //Obtener todas las notas
 app.get('/api/notes', (request, response) => {
-    response.json(notes)
+    Note.find({}).then(notes => {
+        response.json(notes)
+    })
 })
 
 //Obtener una nota por id
