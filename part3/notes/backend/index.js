@@ -1,31 +1,12 @@
+import 'dotenv/config'
 import express from 'express'
 import cors from 'cors'
-const Note = require('./models/note')
+import Note from './models/note.js'
 
 const app = express()
 app.use(express.json())
 app.use(express.static('dist'))
 app.use(cors())
-
-const mongoose = require('mongoose')
-const password = process.argv[2]
-const url =`mongodb+srv://diaz_jl:${password}@fullstackopen.rwui4fv.mongodb.net/noteApp?retryWrites=true&w=majority`
-mongoose.set('strictQuery',false)
-mongoose.connect(url)
-
-const noteSchema = new mongoose.Schema({
-    content: String,
-    important: Boolean,
-})
-
-noteSchema.set('toJSON', {
-    transform: (document, returnedObject) => {
-        returnedObject.id = returnedObject._id.toString()
-        delete returnedObject._id
-        delete returnedObject.__v
-    }
-})
-const Note = mongoose.model('Note', noteSchema)
 
 const requestLogger = (request, response, next) => {
     console.log('Method:', request.method)
@@ -50,14 +31,9 @@ app.get('/api/notes', (request, response) => {
 
 //Obtener una nota por id
 app.get('/api/notes/:id', (request, response) => {
-    const id = request.params.id
-    const note = notes.find(note => note.id === id)
-    
-    if (note) {
+    Note.findById(request.params.id).then(note => {
         response.json(note)
-    } else {
-        response.status(404).end()
-    }
+    })
 })
 
 //Generar un id unico para cada nota
@@ -72,21 +48,18 @@ const generateId = () => {
 app.post('/api/notes', (request, response) => {
     const body = request.body
 
-    if (!body.content) {
-        return response.status(400).json({ 
-            error: 'content missing' 
-        })
+    if (body.content === undefined) {
+        return response.status(400).json({ error: 'content missing' })
     }
 
-    const note = {
+    const note = new Note({
         content: body.content,
-        important: Boolean(body.important) || false,
-        id: generateId(),
-    }
+        important: body.important || false,
+    })
 
-    notes = notes.concat(note)
-
-    response.json(note)
+    note.save().then(savedNote => {
+        response.json(savedNote)
+    })
 })
 
 //Eliminar una nota por id
@@ -104,7 +77,7 @@ const unknownEndpoint = (request, response) => {
 app.use(unknownEndpoint)
 
 //Definicion del puerto y arranque del servidor
-const PORT = process.env.PORT || 3001
+const PORT = process.env.PORT
 app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`)
 })
